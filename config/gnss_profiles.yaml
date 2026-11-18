@@ -1,0 +1,151 @@
+# GNSS receiver profiles of gnss_emulator, fitted to the receivers analysed with ground truth
+# (datasets/i2nav_tools/analysis: gnss_transitions, gnss_bias; reports of 2026-10-30 to 2026-11-02).
+#
+# Error of each fix = c + m + d + w, horizontal (map frame), and a reported deviation:
+#   c  session bias (atmosphere, orbits, clocks): drawn at the start, N(0, session_bias_sigma) per
+#      axis, then a slow random walk (session_bias_rw, m / sqrt(s))
+#   m  multipath, first-order Gauss-Markov (tau) whose deviation depends on the surroundings:
+#      sigma_open, plus sigma_wall * exp(-d / 10 m) near buildings (d: distance to a footprint
+#      taller than 4 m, within 30 m), plus sigma_tree under a tree's crown
+#   d  degradation under cover (state machine below) and its decay after leaving
+#   w  white noise (sigma_white)
+#
+# Under cover (an "interior" region; "arcade" regions use arcade_onset):
+#   onset    s after entering at which d starts to grow (uniform in [a, b]): short covered passages
+#            do not degrade the fix
+#   growth   m/s of d, in a direction that wanders; capped at cap (uniform in [a, b])
+#   lost     s after entering at which the solution is lost (uniform in [a, b]; null: never)
+#   sigma_factor  reported deviation = sigma_base + sigma_factor * |d| (about 1: honest,
+#            under 0.5: overconfident), raised lead s before d starts to grow
+# After leaving cover:
+#   reacquire_dist  the solution comes back when the robot is this close to the region's edge
+#            (while still inside), with |d| uniform in reacquire_err
+#   exit_tau      decay time constant of d
+#   exit_sigma    reported deviation right after reacquisition, and its decay time constant
+#            (exit_sigma_tau) back to the outdoor value
+
+f9p:
+  # u-blox F9P without corrections (i2Nav-Robot): 1-3 m session bias, slow multipath (tau 25-60 s),
+  # reported sigma ~0.9 m outdoors (overconfident there); indoors sigma rises a few s before the
+  # error, the error passes 5 m ~20 s after entering and the fix is lost at ~30 s; the fix comes
+  # back near the door, ~2 m error, sigma pessimistic for ~30 s.
+  rate: 1.0
+  session_bias_sigma: 1.5
+  session_bias_rw: 0.003
+  tau: 35.0
+  sigma_open: 0.6
+  sigma_wall: 1.2
+  sigma_tree: 0.5
+  sigma_white: 0.15
+  sigma_base: 0.9
+  arcade_onset: 60.0
+  onset: [8.0, 25.0]
+  lead: 5.0
+  growth: [0.4, 0.8]
+  cap: [10.0, 22.0]
+  lost: [16.0, 45.0]
+  sigma_factor: 1.0
+  reacquire_dist: 8.0
+  reacquire_err: [1.5, 4.0]
+  exit_tau: 8.0
+  exit_sigma: 6.0
+  exit_sigma_tau: 15.0
+
+urjc:
+  # The URJC robot's receiver: never loses the fix; under cover the error grows to 10-35 m with an
+  # honest sigma (|e| / sigma ~1.3); after leaving it converges slowly (<5 m only after ~70 s).
+  rate: 1.0
+  session_bias_sigma: 2.5
+  session_bias_rw: 0.01
+  tau: 25.0
+  sigma_open: 1.5
+  sigma_wall: 3.0
+  sigma_tree: 1.0
+  sigma_white: 1.1
+  sigma_base: 1.5
+  arcade_onset: 10.0
+  onset: [0.0, 10.0]
+  lead: 0.0
+  growth: [0.4, 0.8]
+  cap: [10.0, 30.0]
+  lost: null
+  sigma_factor: 0.8
+  reacquire_dist: 0.0
+  reacquire_err: [0.0, 0.0]
+  exit_tau: 35.0
+  exit_sigma: null
+  exit_sigma_tau: 35.0
+
+gq7:
+  # MicroStrain 3DM-GQ7 (FusionPortable), 2 Hz: RTK-float ~0.3-1 m outdoors; indoors the error
+  # passes 5 m ~7 s after entering and the fix is lost at ~14 s; after leaving it comes back with
+  # 7-15 m of error and a reported sigma of only 1.5-2 m for tens of seconds (overconfident).
+  rate: 2.0
+  session_bias_sigma: 0.3
+  session_bias_rw: 0.002
+  tau: 20.0
+  sigma_open: 0.3
+  sigma_wall: 0.8
+  sigma_tree: 0.3
+  sigma_white: 0.1
+  sigma_base: 0.5
+  arcade_onset: 30.0
+  onset: [3.0, 8.0]
+  lead: 5.0
+  growth: [0.8, 1.2]
+  cap: [15.0, 25.0]
+  lost: [12.0, 18.0]
+  sigma_factor: 0.25
+  reacquire_dist: 0.0
+  reacquire_err: [6.0, 12.0]
+  exit_tau: 50.0
+  exit_sigma: 1.8
+  exit_sigma_tau: 90.0
+
+# --- data-driven profiles (gnss_model_fit.py) ---
+
+urjc_data:
+  # fitted to the URJC recordings gi1 gi2 gb1 gc1 (gnss_model_fit.py); model in inout_sim/gnss_model.py
+  type: data
+  rate: 1.0
+  env_grid: urjc_gnss_env.npz
+  s_in_max: 16.21
+  in_onset: 20.62
+  in_tau: 22
+  s_open: 0.8549
+  sky_gain: 1.239
+  out_tau: 14.64
+  k_in_max: 1.134
+  k_exit: 0.7965
+  k_open: 0.2356
+  k_sky: 1.226
+  tau_roof: 272.4
+  tau_out: 79.61
+  log_sigma: 0.2901
+  log_tau: 71.11
+  bias_drift_sigma: 1.5
+  bias_drift_tau: 900
+  bias_sigma: 1.919
+
+urjc_data_jan:
+  # fitted to the URJC recordings p00 p01 p02 p03 (gnss_model_fit.py); model in inout_sim/gnss_model.py
+  type: data
+  rate: 1.0
+  env_grid: urjc_gnss_env.npz
+  s_in_max: 10.38
+  in_onset: 17.65
+  in_tau: 5.086
+  s_open: 0.756
+  sky_gain: 1.532
+  out_tau: 19.83
+  k_in_max: 0.9515
+  k_exit: 1.526
+  k_open: 0.1095
+  k_sky: 1.24
+  tau_roof: 600
+  tau_out: 469.8
+  log_sigma: 0.5291
+  log_tau: 294.9
+  bias_drift_sigma: 1.5
+  bias_drift_tau: 900
+  bias_sigma: 1.919

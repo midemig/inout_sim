@@ -1,0 +1,26 @@
+# Sources to run EasyNav on the simulated twins (vcs import src < dependencies.repos): the
+# localization repository (its EasyNav configurations for the urjc worlds and maps) and what it
+# builds against, pinned as tested (ROS 2 Rolling, November 2026). Then apply its patch to
+# easynav_plugins: src/easynav_inout_localization/scripts/apply_patches.sh
+# (inout_sim alone, without EasyNav, needs none of them.)
+repositories:
+  easynav_inout_localization:
+    type: git
+    url: https://github.com/midemig/easynav_inout_localization.git
+    version: main
+  ThirdParty/yaets:
+    type: git
+    url: https://github.com/fmrico/yaets.git
+    version: c63e5c3d0d6c015f252ff075a12e9994137c5066
+  EasyNavigation:
+    type: git
+    url: https://github.com/EasyNavigation/EasyNavigation.git
+    version: 86ea9a3cfcbbb9dc1824d2c965d2524e35e3e551
+  NavMap:
+    type: git
+    url: https://github.com/EasyNavigation/NavMap.git
+    version: 3c7489e10a73cc170d6d9d904c5a19246fc5a321
+  easynav_plugins:
+    type: git
+    url: https://github.com/EasyNavigation/easynav_plugins.git
+    version: 6228395d4b7d5ebf82dba5459fc234f311dd81d2
