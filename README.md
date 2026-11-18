@@ -19,7 +19,7 @@ Sólo el simulador:
 ```bash
 mkdir -p ~/inout_ws/src && cd ~/inout_ws/src
 git clone https://github.com/midemig/inout_sim.git     # repo privado: autenticarse antes
-cd ~/inout_ws && source /opt/ros/rolling/setup.bash
+cd ~/inout_ws && source /opt/ros/rolling/setup.bash    # en cada terminal nuevo
 rosdep update && rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install && source install/setup.bash
 ros2 launch inout_sim sim.launch.py world:=urjc_gi1 bag:=/tmp/urjc_gi1_s1
@@ -30,8 +30,7 @@ Con EasyNav y el localizador, para correrlos sobre los gemelos (todo el entorno 
 ```bash
 cd ~/inout_ws/src
 vcs import < inout_sim/dependencies.repos              # easynav_inout_localization + EasyNav fijado
-easynav_inout_localization/scripts/apply_patches.sh
-cd ~/inout_ws && rosdep install --from-paths src --ignore-src -r -y
+cd ~/inout_ws && source /opt/ros/rolling/setup.bash && rosdep install --from-paths src --ignore-src -r -y
 pip install --user --break-system-packages -r src/easynav_inout_localization/requirements.txt
 colcon build --symlink-install && source install/setup.bash
 ```
