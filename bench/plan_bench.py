@@ -29,7 +29,10 @@ WORLD = os.environ.get('URJC_WORLD', os.path.expanduser('~/inout_ws/src/urjc_cam
 X0, X1, Y0, Y1, RES = -80.0, 95.0, -60.0, 110.0, 0.25
 CLEAR = 0.45                         # robot half width + margin [m]
 MAX_SLOPE_DEG = 8.0                  # steepest ground the routes may cross (campus paths: < 4 deg)
+ROBOT_HALF_WIDTH = 0.36             # Summit XL: 0.61 m wide + 5 cm; kept routes must clear every collision by this
 GROUND_MESHES = ['urjc_campus/meshes/terrain_collision.stl', 'urjc_excavation_campus/meshes/urjc_excavation_campus.stl']
+FLOOR_MESHES = ['urjc_campus/meshes/concrete.obj', 'urjc_building_3_scan/meshes/building_3_floor_collision.stl']
+B3_FLOOR_BOX = (3.0 - 28.0, 3.0 + 28.0, -5.5 - 72.5, -5.5 + 72.5)
 
 # named places (world frame, m). I: indoor, D: just outside a door, O: outdoor
 PLACES = {
@@ -75,27 +78,32 @@ def build_grid():
     from gnss_sim_core.scene import GROUND, VEGETATION, Scene
     v1 = Scene.load_npz(os.path.join(GNSS_SIM, 'data', 'urjc', 'urjc_scene.npz'))
     obst = v1.subset((v1.materials != GROUND) & (v1.materials != VEGETATION))
-    for f in ('trees.stl', 'street_furniture.stl'):
-        v, fc = read_stl(os.path.join(WORLD, 'models', 'urjc_campus_scan', 'meshes', f))
+    for v, fc in world_collisions():
         obst.add(v, fc, 0)
     nx, ny = int((X1 - X0) / RES), int((Y1 - Y0) / RES)
+    X, Y = np.meshgrid(X0 + RES * (np.arange(nx) + 0.5), Y0 + RES * (np.arange(ny) + 0.5))
+    ground, slope = ground_map(X, Y)
+    g0 = np.nan_to_num(ground, nan=0.0)
     occ = np.zeros((ny, nx), bool)
     rng = np.random.default_rng(0)
     for t in obst.triangles():
-        if t[:, 2].max() < 0.15 or t[:, 2].min() > 1.6:
+        ij = np.clip(((t[:, :2] - [X0, Y0]) / RES).astype(int), 0, [nx - 1, ny - 1])
+        gz = g0[ij[:, 1], ij[:, 0]].min()
+        if t[:, 2].max() < gz + 0.15 or t[:, 2].min() > gz + 1.6:
             continue
         k = int(min(20000, max(1, 0.5 * np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) / 0.01)))
         a, b = rng.random((2, k))
         m = a + b > 1
         a[m], b[m] = 1 - a[m], 1 - b[m]
         p = t[0] + a[:, None] * (t[1] - t[0]) + b[:, None] * (t[2] - t[0])
-        p = p[(p[:, 2] > 0.15) & (p[:, 2] < 1.6)]
         ij = ((p[:, :2] - [X0, Y0]) / RES).astype(int)
         ok = (ij[:, 0] >= 0) & (ij[:, 0] < nx) & (ij[:, 1] >= 0) & (ij[:, 1] < ny)
-        occ[ij[ok, 1], ij[ok, 0]] = True
+        p, ij = p[ok], ij[ok]
+        h = p[:, 2] - g0[ij[:, 1], ij[:, 0]]                 # height over the local ground
+        ij = ij[(h > 0.15) & (h < 1.6)]
+        occ[ij[:, 1], ij[:, 0]] = True
     v2 = Scene.load_npz(os.path.join(GNSS_SIM, 'data', 'urjc', 'urjc_scene_v2.npz'))
     be = make_backend(v2)
-    X, Y = np.meshgrid(X0 + RES * (np.arange(nx) + 0.5), Y0 + RES * (np.arange(ny) + 0.5))
     t, _ = be.first_opaque(np.c_[X.ravel(), Y.ravel(), np.full(X.size, 0.6)], np.tile([0, 0, 1.0], (X.size, 1)))
     roof = np.isfinite(t).reshape(X.shape)
     # Gazebo world has no building where the cadastre has one (NW excavation): keep out
@@ -104,7 +112,6 @@ def build_grid():
     keepout = binary_dilation(roof & (X < -33) & (Y > 28), kx ** 2 + ky ** 2 <= kr * kr)
     r = int(np.ceil(CLEAR / RES))
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
-    ground, slope = ground_map(X, Y)
     rough = ~np.isfinite(slope) | (np.nan_to_num(slope, nan=90.0) > MAX_SLOPE_DEG)
     rr = int(np.ceil((CLEAR + 0.3) / RES))
     ky2, kx2 = np.mgrid[-rr:rr + 1, -rr:rr + 1]
@@ -125,18 +132,56 @@ def build_grid():
                 ground=ground)
 
 
+def world_collisions():
+    """(vertices, faces) of every collision mesh of the Gazebo world at the origin (the models included at the
+    origin and the world's own static links), except the ground meshes (ground_map)."""
+    import re
+    from gnss_sim_core.mesh_io import read_mesh
+    world = open(os.path.join(WORLD, 'worlds', 'urjc_campus_scan.world')).read()
+    sdfs = [world]
+    for inc in re.findall(r'<include>(.*?)</include>', world, re.S):
+        uri = re.search(r'<uri>model://([^<]+)</uri>', inc).group(1)
+        pose = re.search(r'<pose>([^<]+)</pose>', inc)
+        if pose is None or np.allclose([float(x) for x in pose.group(1).split()], 0):
+            sdfs.append(open(os.path.join(WORLD, 'models', uri, 'model.sdf')).read())
+    out = []
+    for sdf in sdfs:
+        for col in re.findall(r'<collision.*?</collision>', sdf, re.S):
+            m = re.search(r'<uri>model://([^<]+)</uri>', col)
+            if m is None or m.group(1) in GROUND_MESHES + FLOOR_MESHES[1:] or re.search(r'<pose>', col):
+                continue
+            path = os.path.join(WORLD, 'models', m.group(1))
+            if os.path.exists(path):
+                out.append(read_mesh(path))
+    return out
+
+
 def ground_map(X, Y):
-    """height of the world's ground collision (terrain + excavation) on the grid, and its slope (deg)."""
+    """height of the surface the robot drives on, on the grid, and its slope (deg): the terrain and the
+    excavation seen from above, then the highest of those, the concrete paving and building 3's floors within
+    0.5 m over it (curbs and steps show up as slopes; anything higher is an obstacle in build_grid)."""
     import open3d as o3d
-    from gnss_sim_core.mesh_io import read_stl
-    sc = o3d.t.geometry.RaycastingScene()
-    for f in GROUND_MESHES:
-        v, fc = read_stl(os.path.join(WORLD, 'models', f))
-        sc.add_triangles(o3d.core.Tensor(v.astype(np.float32)), o3d.core.Tensor(fc.astype(np.uint32)))
-    n = X.size
-    rays = np.c_[X.ravel(), Y.ravel(), np.full(n, 50.0), np.zeros(n), np.zeros(n), -np.ones(n)].astype(np.float32)
-    t = sc.cast_rays(o3d.core.Tensor(rays))['t_hit'].numpy()
-    Z = np.where(np.isfinite(t), 50.0 - t, np.nan).reshape(X.shape)
+    from gnss_sim_core.mesh_io import read_mesh
+
+    def scene(meshes):
+        sc = o3d.t.geometry.RaycastingScene()
+        for v, fc in meshes:
+            sc.add_triangles(o3d.core.Tensor(np.asarray(v, np.float32)), o3d.core.Tensor(np.asarray(fc, np.uint32)))
+        return sc
+
+    def down(sc, z0):
+        n = X.size
+        rays = np.c_[X.ravel(), Y.ravel(), z0.ravel(), np.zeros(n), np.zeros(n), -np.ones(n)].astype(np.float32)
+        t = sc.cast_rays(o3d.core.Tensor(rays))['t_hit'].numpy()
+        return np.where(np.isfinite(t), z0.ravel() - t, np.nan).reshape(X.shape)
+
+    base = [read_mesh(os.path.join(WORLD, 'models', f)) for f in GROUND_MESHES]
+    Z0 = down(scene(base), np.full(X.shape, 50.0))
+    x0, x1, y0, y1 = B3_FLOOR_BOX                   # building 3 floor (collision box b3_floor_0, top at z = 0)
+    box = (np.array([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]]), np.array([[0, 1, 2], [0, 2, 3]]))
+    floors = base + [read_mesh(os.path.join(WORLD, 'models', f)) for f in FLOOR_MESHES] + [box]
+    Z = down(scene(floors), np.nan_to_num(Z0, nan=-50.0) + 0.5)
+    Z[~np.isfinite(Z0)] = np.nan
     with np.errstate(invalid='ignore'):
         gy, gx = np.gradient(Z, RES)
     return Z, np.degrees(np.arctan(np.hypot(gx, gy)))
@@ -487,7 +532,7 @@ def load_seq(G, path):
     """an existing route as a Seq (legs rebuilt from its waypoints and waits), or None if it is not drivable."""
     R = yaml.safe_load(open(path))
     P = np.array(R['waypoints'], float)
-    if any(G['rough'][cell(p)] for p in P):
+    if any(G['rough'][cell(p)] or G['dist'][cell(p)] < ROBOT_HALF_WIDTH for p in P):
         return None
     m = R['meta']
     s = Seq(int(m['id'][4:]), m['category'], None, R['speed'])

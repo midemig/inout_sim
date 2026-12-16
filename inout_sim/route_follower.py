@@ -41,12 +41,27 @@ class RouteFollower(Node):
             if j + 1 in waits:
                 self.waits[len(pts) - 1] = self.waits.get(len(pts) - 1, 0.0) + waits[j + 1]
         self.path = np.array(pts)
+        for k in self.cusps():                     # reversals: reach them before turning (no lookahead shortcut)
+            self.waits.setdefault(k, 0.0)
         self.i = 0
         self.wait_until = None
         self.done = False
         self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.create_subscription(Odometry, '/ground_truth/odom', self.on_gt, 10)
         self.get_logger().info(f'route of {len(self.path)} points, {self.length():.0f} m')
+
+    def cusps(self, min_turn_deg=100.0):
+        """indices of the densified path where the route turns back (direction change over min_turn_deg)."""
+        out, prev = [], None
+        for k in range(len(self.path) - 1):
+            d = self.path[k + 1] - self.path[k]
+            if np.linalg.norm(d) < 1e-6:
+                continue
+            d = d / np.linalg.norm(d)
+            if prev is not None and np.dot(prev[1], d) < math.cos(math.radians(min_turn_deg)):
+                out.append(prev[0] + 1)
+            prev = (k, d)
+        return out
 
     def length(self):
         return float(np.sum(np.linalg.norm(np.diff(self.path, axis=0), axis=1)))
@@ -79,7 +94,8 @@ class RouteFollower(Node):
                 if np.linalg.norm(self.path[self.i] - pos) < 0.4:
                     self.wait_until = now + self.waits.pop(self.i)
                     self.progress = None
-                    self.get_logger().info('waiting %.0f s' % (self.wait_until - now))
+                    if self.wait_until > now:
+                        self.get_logger().info('waiting %.0f s' % (self.wait_until - now))
                     self.pub.publish(Twist())
                     return
                 break                              # approach the wait point itself
