@@ -10,7 +10,11 @@ day and date (satellite geometry, real weather of that day for the GNSS simulato
   plan/summary.md     table per category and per sequence
   plan/map_*.png      all routes over the campus, per category
 Indoor/outdoor labels: roofed per the GNSS scene (gnss_sim urjc_scene_v2: cadastre + IGN heights).
-Free space: gnss_sim urjc_scene (the Gazebo world's meshes) + the tree trunks and street furniture collisions.
+Free space: gnss_sim urjc_scene (the Gazebo world's meshes) + the tree trunks and street furniture collisions,
+minus the ground the Summit cannot drive: slopes over MAX_SLOPE_DEG (the excavation pit north-east of building 3)
+and cells with no ground, from the world's ground collision meshes.
+With --keep-valid, existing plan/seq_XXX.yaml routes that are still drivable are kept as they are; the others
+are composed again with a per-sequence random generator (seed, sequence number).
 """
 import argparse
 import heapq
@@ -24,6 +28,8 @@ GNSS_SIM = os.environ.get('GNSS_SIM', os.path.expanduser('~/gnss_sim_ws/src/gnss
 WORLD = os.environ.get('URJC_WORLD', os.path.expanduser('~/inout_ws/src/urjc_campus_world'))
 X0, X1, Y0, Y1, RES = -80.0, 95.0, -60.0, 110.0, 0.25
 CLEAR = 0.45                         # robot half width + margin [m]
+MAX_SLOPE_DEG = 8.0                  # steepest ground the routes may cross (campus paths: < 4 deg)
+GROUND_MESHES = ['urjc_campus/meshes/terrain_collision.stl', 'urjc_excavation_campus/meshes/urjc_excavation_campus.stl']
 
 # named places (world frame, m). I: indoor, D: just outside a door, O: outdoor
 PLACES = {
@@ -34,7 +40,7 @@ PLACES = {
     'SCW': (-12.0, -18.0), 'SCE': (12.0, -18.0), 'B': (0.0, -18.0),                        # south canyon, bridge
     'CNW': (-38.0, 52.0), 'CNE': (45.0, 52.0), 'CSW': (-38.0, -14.0), 'CSE': (45.0, -16.0),  # corners
     'WT': (-38.0, 20.0), 'ET': (46.0, 15.0),                                               # tree lines
-    'OE': (72.0, 30.0), 'OEN': (80.0, 75.0), 'ON': (25.0, 95.0), 'OSE': (65.0, -45.0),     # open areas
+    'OE': (72.0, 30.0), 'OEN': (80.0, 70.0), 'ON': (30.0, 70.0), 'OSE': (65.0, -45.0),     # open areas
 }
 INDOOR = {'H', 'CN', 'CM', 'CS'}
 DOORS = {'DW': 'H', 'DE': 'H', 'DS': 'CS'}
@@ -98,7 +104,12 @@ def build_grid():
     keepout = binary_dilation(roof & (X < -33) & (Y > 28), kx ** 2 + ky ** 2 <= kr * kr)
     r = int(np.ceil(CLEAR / RES))
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
-    blocked = binary_dilation(occ, xx ** 2 + yy ** 2 <= r * r) | keepout
+    ground, slope = ground_map(X, Y)
+    rough = ~np.isfinite(slope) | (np.nan_to_num(slope, nan=90.0) > MAX_SLOPE_DEG)
+    rr = int(np.ceil((CLEAR + 0.3) / RES))
+    ky2, kx2 = np.mgrid[-rr:rr + 1, -rr:rr + 1]
+    rough = binary_dilation(rough, kx2 ** 2 + ky2 ** 2 <= rr * rr)
+    blocked = binary_dilation(occ, xx ** 2 + yy ** 2 <= r * r) | keepout | rough
     # the walkway bridge south of building 3 (cadastre part30, raised): roofed but outdoors ("covered")
     sys.path.insert(0, os.path.join(GNSS_SIM, 'gnss_sim_tools'))
     from gnss_sim_core.pointcloud import point_in_polygon
@@ -110,7 +121,25 @@ def build_grid():
     covered = roof & point_in_polygon(np.c_[X.ravel(), Y.ravel()], poly).reshape(X.shape)
     roof = roof & ~covered
     dist = distance_transform_edt(~occ) * RES
-    return dict(occ=occ, roof=roof, covered=covered, blocked=blocked, dist=dist, keepout=keepout)
+    return dict(occ=occ, roof=roof, covered=covered, blocked=blocked, dist=dist, keepout=keepout, rough=rough,
+                ground=ground)
+
+
+def ground_map(X, Y):
+    """height of the world's ground collision (terrain + excavation) on the grid, and its slope (deg)."""
+    import open3d as o3d
+    from gnss_sim_core.mesh_io import read_stl
+    sc = o3d.t.geometry.RaycastingScene()
+    for f in GROUND_MESHES:
+        v, fc = read_stl(os.path.join(WORLD, 'models', f))
+        sc.add_triangles(o3d.core.Tensor(v.astype(np.float32)), o3d.core.Tensor(fc.astype(np.uint32)))
+    n = X.size
+    rays = np.c_[X.ravel(), Y.ravel(), np.full(n, 50.0), np.zeros(n), np.zeros(n), -np.ones(n)].astype(np.float32)
+    t = sc.cast_rays(o3d.core.Tensor(rays))['t_hit'].numpy()
+    Z = np.where(np.isfinite(t), 50.0 - t, np.nan).reshape(X.shape)
+    with np.errstate(invalid='ignore'):
+        gy, gx = np.gradient(Z, RES)
+    return Z, np.degrees(np.arctan(np.hypot(gx, gy)))
 
 
 def cell(p):
@@ -392,6 +421,8 @@ def main():
     ap.add_argument('--out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plan'))
     ap.add_argument('--n-scale', type=float, default=1.0)
     ap.add_argument('--seed', type=int, default=7)
+    ap.add_argument('--keep-valid', action='store_true',
+                    help='keep the existing routes that are still drivable; compose only the others again')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     G = build_grid()
@@ -403,8 +434,18 @@ def main():
     for cat, (count, desc) in CATEGORIES.items():
         for k in range(max(1, int(round(count * a.n_scale)))):
             lo, hi = TARGET_MIN[cat]
+            old = os.path.join(a.out, 'seq_%03d.yaml' % (n + 1))
+            if a.keep_valid and os.path.exists(old):
+                s = load_seq(G, old)
+                if s is not None:
+                    n += 1
+                    s.T, s.P, s.ind, s.W = timeline(G, s)
+                    seqs.append(s)
+                    continue
+                print('seq_%03d: not drivable any more, composed again' % (n + 1))
+            srng = np.random.default_rng([a.seed, n + 1]) if a.keep_valid else rng
             for _ in range(200):
-                s = compose(G, cat, k, rng)
+                s = compose(G, cat, k, srng)
                 T_, _, ind_, _ = timeline(G, s)
                 if lo <= T_[-1] / 60 <= hi and valid(cat, segments(T_, ind_)):
                     break
@@ -421,8 +462,8 @@ def main():
                           covered_passes=sum(1 for x in segs if x[0] == 'covered'),
                           indoor_s=round(sum(b - a_ for k_, a_, b in segs if k_ == 'in'), 1),
                           segments=[[k_, round(a_, 1), round(b, 1)] for k_, a_, b in segs],
-                          date=str(rng.choice(DATES)), start_utc='%02d:%02d' % (rng.integers(0, 24), rng.integers(0, 60)),
-                          seed=int(rng.integers(0, 2 ** 31)))
+                          date=str(srng.choice(DATES)), start_utc='%02d:%02d' % (srng.integers(0, 24), srng.integers(0, 60)),
+                          seed=int(srng.integers(0, 2 ** 31)))
             s.T, s.P, s.ind, s.W = T, P, ind, W
             seqs.append(s)
             route = dict(start=[float(P[0][0]), float(P[0][1]),
@@ -440,6 +481,26 @@ def main():
     open(os.path.join(a.out, 'pilot.txt'), 'w').write('\n'.join(pilot) + '\n')
     write_summary(seqs, a.out, pilot)
     maps(G, seqs, a.out)
+
+
+def load_seq(G, path):
+    """an existing route as a Seq (legs rebuilt from its waypoints and waits), or None if it is not drivable."""
+    R = yaml.safe_load(open(path))
+    P = np.array(R['waypoints'], float)
+    if any(G['rough'][cell(p)] for p in P):
+        return None
+    m = R['meta']
+    s = Seq(int(m['id'][4:]), m['category'], None, R['speed'])
+    s.notes, s.meta = m['notes'], m
+    k = 0
+    for i, d in R['waits']:                         # a wait adds its place twice at waypoint index i
+        if i > k:
+            s.legs.append(('move', P[k:i]))
+        s.legs.append(('wait', float(d), P[i]))
+        k = i + 2
+    if k < len(P):
+        s.legs.append(('move', P[k:]))
+    return s
 
 
 def write_summary(seqs, out, pilot=()):

@@ -3,7 +3,8 @@
 pursuit controller on the ground truth, and exits when it reaches the last waypoint (the launch
 file then shuts the simulation down).
 
-Parameters: route_file, speed (m/s, 1.0; overridden by the route's 'speed' when use_route_speed), lookahead (m, 1.5)
+Parameters: route_file, speed (m/s, 1.0; overridden by the route's 'speed' when use_route_speed), lookahead (m, 1.5),
+stuck_timeout (s, 60: with no 0.3 m of progress while driving, the follower logs 'ROUTE STUCK' and exits)
 Route file: start [x, y, yaw], waypoints [[x, y], ...], optional waits [[waypoint index, seconds], ...] (the robot
 stops at that waypoint for that long, in ROS time: sim time in Gazebo) and speed.
 """
@@ -26,6 +27,8 @@ class RouteFollower(Node):
         if self.declare_parameter('use_route_speed', True).value and 'speed' in R:
             self.v = float(R['speed'])
         self.L = self.declare_parameter('lookahead', 1.5).value
+        self.stuck_timeout = self.declare_parameter('stuck_timeout', 60.0).value
+        self.progress = None                       # (time, position) of the last 0.3 m of progress
         wp = np.array(R['waypoints'], float)
         waits = {int(i): float(d) for i, d in R.get('waits', [])}
         pts = [wp[0]]
@@ -61,11 +64,21 @@ class RouteFollower(Node):
                 self.pub.publish(Twist())
                 return
             self.wait_until = None
+            self.progress = None
+        if self.progress is None or np.linalg.norm(pos - self.progress[1]) > 0.3:
+            self.progress = (now, pos)
+        elif now - self.progress[0] > self.stuck_timeout:
+            self.pub.publish(Twist())
+            self.done = True
+            self.get_logger().error('ROUTE STUCK at (%.2f, %.2f), path index %d of %d'
+                                    % (pos[0], pos[1], self.i, len(self.path)))
+            raise SystemExit
         # advance along the path: the first point farther than the lookahead, but stop at wait points
         while self.i < len(self.path) - 1 and np.linalg.norm(self.path[self.i] - pos) < self.L:
             if self.i in self.waits:
                 if np.linalg.norm(self.path[self.i] - pos) < 0.4:
                     self.wait_until = now + self.waits.pop(self.i)
+                    self.progress = None
                     self.get_logger().info('waiting %.0f s' % (self.wait_until - now))
                     self.pub.publish(Twist())
                     return

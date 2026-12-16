@@ -67,6 +67,8 @@ def run_one(seq, slot, args):
         stop(launch)
     if timeout:
         return seq, 'timeout after %.0f s (raw bag kept in %s)' % (time.time() - t0, raw)
+    if 'ROUTE STUCK' in open(os.path.join(logs, seq + '_launch.log')).read():
+        return seq, 'robot stuck (see logs/%s_launch.log; raw bag kept in %s)' % (seq, raw)
     t1 = time.time()
     with open(os.path.join(logs, seq + '_post.log'), 'w') as fp:
         r = subprocess.run([PY, os.path.join(HERE, 'postprocess.py'), raw, route, out], stdout=fp,
