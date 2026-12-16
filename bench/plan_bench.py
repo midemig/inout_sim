@@ -328,7 +328,7 @@ def timeline(G, s):
             P += list(pts)
             t += d[-1] / s.speed
         else:
-            W.append((t, leg[1]))
+            W.append((t, leg[1], len(P)))           # (time, duration, index of the waypoint where it waits)
             T += [t, t + leg[1]]
             P += [leg[2], leg[2]]
             t += leg[1]
@@ -428,7 +428,7 @@ def main():
             route = dict(start=[float(P[0][0]), float(P[0][1]),
                                 float(np.arctan2(*(P[min(3, len(P) - 1)] - P[0])[::-1]))],
                          waypoints=np.round(P, 2).tolist(),
-                         waits=[[round(float(t0), 1), round(float(d), 1)] for t0, d in W], speed=s.speed,
+                         waits=[[int(i), round(float(d), 1)] for t0, d, i in W], speed=s.speed,
                          meta=s.meta)
             with open(os.path.join(a.out, s.meta['id'] + '.yaml'), 'w') as fh:
                 fh.write('# INOUT bench sequence (bench/plan_bench.py): %s\n' % desc)
@@ -489,7 +489,7 @@ def maps(G, seqs, out):
             col = cmap(cats.index(s.cat) % 20) if cat == 'all' else cmap(s.id % 20)
             ax.plot(*s.P.T, color=col, lw=0.8 if cat == 'all' else 1.2, alpha=0.8)
             ax.plot(*s.P[0], 'o', color=col, ms=4)
-            for t0, dur in s.W:
+            for t0, dur, _ in s.W:
                 k = np.searchsorted(s.T, t0)
                 ax.plot(*s.P[min(k, len(s.P) - 1)], 's', color=col, ms=5, mfc='none')
         for p, c in PLACES.items():

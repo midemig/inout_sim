@@ -3,7 +3,9 @@
 pursuit controller on the ground truth, and exits when it reaches the last waypoint (the launch
 file then shuts the simulation down).
 
-Parameters: route_file, speed (m/s, 1.0), lookahead (m, 1.5)
+Parameters: route_file, speed (m/s, 1.0; overridden by the route's 'speed' when use_route_speed), lookahead (m, 1.5)
+Route file: start [x, y, yaw], waypoints [[x, y], ...], optional waits [[waypoint index, seconds], ...] (the robot
+stops at that waypoint for that long, in ROS time: sim time in Gazebo) and speed.
 """
 
 import math
@@ -21,14 +23,23 @@ class RouteFollower(Node):
         super().__init__('route_follower')
         R = yaml.safe_load(open(self.declare_parameter('route_file', '').value))
         self.v = self.declare_parameter('speed', 1.0).value
+        if self.declare_parameter('use_route_speed', True).value and 'speed' in R:
+            self.v = float(R['speed'])
         self.L = self.declare_parameter('lookahead', 1.5).value
         wp = np.array(R['waypoints'], float)
+        waits = {int(i): float(d) for i, d in R.get('waits', [])}
         pts = [wp[0]]
-        for a, b in zip(wp[:-1], wp[1:]):          # densify every 0.25 m
+        self.waits = {}                            # densified index -> seconds
+        if 0 in waits:
+            self.waits[0] = waits[0]
+        for j, (a, b) in enumerate(zip(wp[:-1], wp[1:])):          # densify every 0.25 m
             n = max(1, int(np.linalg.norm(b - a) / 0.25))
             pts += [a + (b - a) * k / n for k in range(1, n + 1)]
+            if j + 1 in waits:
+                self.waits[len(pts) - 1] = self.waits.get(len(pts) - 1, 0.0) + waits[j + 1]
         self.path = np.array(pts)
         self.i = 0
+        self.wait_until = None
         self.done = False
         self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.create_subscription(Odometry, '/ground_truth/odom', self.on_gt, 10)
@@ -44,8 +55,21 @@ class RouteFollower(Node):
         q = p.orientation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         pos = np.array([p.position.x, p.position.y])
-        # advance along the path: the first point farther than the lookahead
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if self.wait_until is not None:            # stopped at a wait point
+            if now < self.wait_until:
+                self.pub.publish(Twist())
+                return
+            self.wait_until = None
+        # advance along the path: the first point farther than the lookahead, but stop at wait points
         while self.i < len(self.path) - 1 and np.linalg.norm(self.path[self.i] - pos) < self.L:
+            if self.i in self.waits:
+                if np.linalg.norm(self.path[self.i] - pos) < 0.4:
+                    self.wait_until = now + self.waits.pop(self.i)
+                    self.get_logger().info('waiting %.0f s' % (self.wait_until - now))
+                    self.pub.publish(Twist())
+                    return
+                break                              # approach the wait point itself
             self.i += 1
         tgt = self.path[self.i]
         if self.i == len(self.path) - 1 and np.linalg.norm(tgt - pos) < 0.5:
