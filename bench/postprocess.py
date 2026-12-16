@@ -11,7 +11,7 @@
   of the sequence's date) along the GT antenna at 1 Hz, on /gps/fix (sensor_msgs/NavSatFix, filter covariance),
   /gnss_sim/satellites (per satellite diagnostics) and /gnss_sim/truth; the sequence's date and start time
   (route meta) map the simulation clock to UTC;
-- written as one zstd-compressed MCAP (bag.mcap + metadata.yaml by ros2 bag reindex when available).
+- written as one zstd-compressed MCAP bag in <out>/bag (metadata.yaml by ros2 bag reindex); /clock at 100 Hz.
 """
 import calendar
 import os
@@ -30,6 +30,7 @@ sys.path[:0] = [os.path.join(GNSS_SIM, 'gnss_sim_core'), os.path.join(GNSS_SIM, 
 ANTENNA = np.array([-0.24, 0.095, 0.383])        # base_footprint -> gps_link (URJC robot)
 SETTLE_S = 5.0
 DROP = ('/gps/urjc_data/fix', '/gps/urjc_data/emulator', '/gps/fix')
+DECIMATE = {'/front_laser/points': 2, '/clock': 10}        # 20 -> 10 Hz, 1 kHz -> 100 Hz
 
 
 def quat_to_R(q):
@@ -123,7 +124,10 @@ def write_bag(raw, out_dir, t_start, gnss_out):
     from gnss_sim_tools import bag_sim
     from gnss_sim_tools.bagio import read_raw
     store = get_typestore(Stores.ROS2_JAZZY)
-    path = os.path.join(out_dir, 'bag.mcap')
+    bag_dir = os.path.join(out_dir, 'bag')
+    shutil.rmtree(bag_dir, ignore_errors=True)
+    os.makedirs(bag_dir)
+    path = os.path.join(bag_dir, 'bag_0.mcap')
     with open(path, 'wb') as fh:
         w = Writer(fh, compression=CompressionType.ZSTD)
         w.start(profile='ros2', library='inout_sim bench')
@@ -137,12 +141,15 @@ def write_bag(raw, out_dir, t_start, gnss_out):
                 chans[topic] = w.register_channel(topic=topic, message_encoding='cdr', schema_id=schemas[mtype])
             return chans[topic]
 
+        t0_ns = int(t_start * 1e9)
         for topic, mtype, mdef, log, data in read_raw(raw):
-            if topic in DROP or log * 1e-9 < t_start:
+            if topic == '/tf_static':                   # latched at start-up: kept, moved to the first instant
+                log = max(log, t0_ns)
+            elif topic in DROP or log < t0_ns:
                 continue
-            if topic == '/front_laser/points':
+            if topic in DECIMATE:
                 nlidar[topic] = nlidar.get(topic, 0) + 1
-                if nlidar[topic] % 2:
+                if nlidar[topic] % DECIMATE[topic]:
                     continue
             w.add_message(channel(topic, mtype, mdef), log_time=log, publish_time=log, data=data, sequence=n)
             n += 1
@@ -165,7 +172,7 @@ def write_bag(raw, out_dir, t_start, gnss_out):
                 n += 1
         w.finish()
     if shutil.which('ros2'):
-        subprocess.run(['ros2', 'bag', 'reindex', out_dir, '-s', 'mcap'], stdout=subprocess.DEVNULL,
+        subprocess.run(['ros2', 'bag', 'reindex', bag_dir, '-s', 'mcap'], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
     return path
 
