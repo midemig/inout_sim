@@ -3,7 +3,7 @@
 pursuit controller on the ground truth, and exits when it reaches the last waypoint (the launch
 file then shuts the simulation down).
 
-Parameters: route_file, speed (m/s, 1.0; overridden by the route's 'speed' when use_route_speed), lookahead (m, 1.5),
+Parameters: route_file, speed (m/s, 1.0; overridden by the route's 'speed' when use_route_speed), lookahead (m, 1.0),
 stuck_timeout (s, 60: with no 0.3 m of progress while driving, the follower logs 'ROUTE STUCK' and exits)
 Route file: start [x, y, yaw], waypoints [[x, y], ...], optional waits [[waypoint index, seconds], ...] (the robot
 stops at that waypoint for that long, in ROS time: sim time in Gazebo) and speed.
@@ -26,7 +26,7 @@ class RouteFollower(Node):
         self.v = self.declare_parameter('speed', 1.0).value
         if self.declare_parameter('use_route_speed', True).value and 'speed' in R:
             self.v = float(R['speed'])
-        self.L = self.declare_parameter('lookahead', 1.5).value
+        self.L = self.declare_parameter('lookahead', 1.0).value
         self.stuck_timeout = self.declare_parameter('stuck_timeout', 60.0).value
         self.progress = None                       # (time, position) of the last 0.3 m of progress
         wp = np.array(R['waypoints'], float)

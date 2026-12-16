@@ -29,6 +29,7 @@ WORLD = os.environ.get('URJC_WORLD', os.path.expanduser('~/inout_ws/src/urjc_cam
 X0, X1, Y0, Y1, RES = -80.0, 95.0, -60.0, 110.0, 0.25
 CLEAR = 0.45                         # robot half width + margin [m]
 MAX_SLOPE_DEG = 8.0                  # steepest ground the routes may cross (campus paths: < 4 deg)
+TURN_CLEAR = 0.8                     # clearance where the robot turns in place (route reversals, waits)
 ROBOT_HALF_WIDTH = 0.36             # Summit XL: 0.61 m wide + 5 cm; kept routes must clear every collision by this
 GROUND_MESHES = ['urjc_campus/meshes/terrain_collision.stl', 'urjc_excavation_campus/meshes/urjc_excavation_campus.stl']
 FLOOR_MESHES = ['urjc_campus/meshes/concrete.obj', 'urjc_building_3_scan/meshes/building_3_floor_collision.stl']
@@ -38,7 +39,7 @@ B3_FLOOR_BOX = (3.0 - 28.0, 3.0 + 28.0, -5.5 - 72.5, -5.5 + 72.5)
 PLACES = {
     'H': (0.5, 54.0), 'CN': (0.0, 45.0), 'CM': (0.0, 20.0), 'CS': (0.0, -6.0),            # hall, corridor
     'DW': (-6.0, 55.0), 'DE': (8.0, 55.0), 'DS': (0.0, -14.0),                            # outside the doors
-    'NSW': (-13.0, 54.5), 'NSE': (13.0, 54.5),                                             # north street (canyon)
+    'NSW': (-13.0, 56.0), 'NSE': (13.0, 56.0),                                             # north street (canyon)
     'WF': (-20.5, 20.0), 'EF': (23.0, 20.0),                                               # along the facades
     'SCW': (-12.0, -18.0), 'SCE': (12.0, -18.0), 'B': (0.0, -18.0),                        # south canyon, bridge
     'CNW': (-38.0, 52.0), 'CNE': (45.0, 52.0), 'CSW': (-38.0, -14.0), 'CSE': (45.0, -16.0),  # corners
@@ -528,11 +529,27 @@ def main():
     maps(G, seqs, a.out)
 
 
+def turn_points(P, waits):
+    """waypoint indices where the robot turns in place: the route's reversals and its waits."""
+    out, prev = [i for i, _ in waits], None
+    for k in range(len(P) - 1):
+        d = P[k + 1] - P[k]
+        if np.linalg.norm(d) < 1e-6:
+            continue
+        d = d / np.linalg.norm(d)
+        if prev is not None and np.dot(prev[1], d) < np.cos(np.radians(100)):
+            out.append(prev[0] + 1)
+        prev = (k, d)
+    return out
+
+
 def load_seq(G, path):
     """an existing route as a Seq (legs rebuilt from its waypoints and waits), or None if it is not drivable."""
     R = yaml.safe_load(open(path))
     P = np.array(R['waypoints'], float)
     if any(G['rough'][cell(p)] or G['dist'][cell(p)] < ROBOT_HALF_WIDTH for p in P):
+        return None
+    if any(G['dist'][cell(P[i])] < TURN_CLEAR for i in turn_points(P, R['waits'])):
         return None
     m = R['meta']
     s = Seq(int(m['id'][4:]), m['category'], None, R['speed'])

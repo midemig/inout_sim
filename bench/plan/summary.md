@@ -2,19 +2,19 @@
 
 | category | n | duration min / median / max [min] | indoor share | transitions (median) | length [m] |
 |---|---|---|---|---|---|
-| A_in_out | 10 | 4.9 / 8.0 / 9.4 | 53 % | 1 | 329 |
+| A_in_out | 10 | 4.9 / 8.2 / 9.5 | 55 % | 1 | 353 |
 | B_out_in | 10 | 4.3 / 7.1 / 9.0 | 55 % | 1 | 326 |
-| C_in_out_in | 12 | 5.2 / 8.9 / 10.5 | 37 % | 2 | 329 |
+| C_in_out_in | 12 | 5.4 / 8.7 / 10.5 | 39 % | 2 | 307 |
 | D_out_in_out | 12 | 5.6 / 8.0 / 11.4 | 54 % | 2 | 392 |
 | E_out_quick_in | 10 | 3.5 / 4.5 / 6.9 | 5 % | 2 | 167 |
-| F_in_quick_out | 10 | 3.4 / 4.3 / 6.4 | 89 % | 2 | 162 |
-| G_long_multi | 8 | 13.8 / 17.7 / 19.8 | 51 % | 4 | 914 |
-| H_facade_canyon | 10 | 4.0 / 6.2 / 8.6 | 0 % | 0 | 299 |
+| F_in_quick_out | 10 | 3.5 / 4.6 / 6.9 | 89 % | 2 | 202 |
+| G_long_multi | 8 | 13.8 / 18.1 / 19.8 | 52 % | 5 | 961 |
+| H_facade_canyon | 10 | 4.0 / 6.5 / 8.6 | 0 % | 0 | 342 |
 | I_trees | 6 | 5.6 / 7.0 / 7.8 | 0 % | 0 | 307 |
 | J_open_sky | 4 | 5.3 / 5.8 / 7.3 | 0 % | 0 | 309 |
-| K_edge | 8 | 3.4 / 6.9 / 9.7 | 12 % | 1 | 186 |
+| K_edge | 8 | 3.4 / 5.4 / 9.7 | 13 % | 1 | 179 |
 
-Total: 100 sequences, 752 min (12.5 h) of simulated driving. Pilot (20 sequences, pilot.txt): 152 min.
+Total: 100 sequences, 758 min (12.6 h) of simulated driving. Pilot (20 sequences, pilot.txt): 153 min.
 
 | id | pilot | category | speed | duration [min] | indoor [min] | in/out transitions | bridge passes | date / start UTC | notes |
 |---|---|---|---|---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Total: 100 sequences, 752 min (12.5 h) of simulated driving. Pilot (20 sequences
 | seq_006 |  | A_in_out | 0.88 | 9.3 | 4.2 | 1 | 0 | 2026-12-05 19:05 |  |
 | seq_007 |  | A_in_out | 0.79 | 7.5 | 5.2 | 1 | 0 | 2026-11-13 19:07 |  |
 | seq_008 |  | A_in_out | 0.81 | 7.8 | 5.7 | 1 | 0 | 2026-12-14 08:54 |  |
-| seq_009 |  | A_in_out | 0.96 | 6.1 | 1.9 | 1 | 0 | 2026-12-12 17:48 |  |
+| seq_009 |  | A_in_out | 0.96 | 9.5 | 4.6 | 1 | 0 | 2026-12-12 14:30 |  |
 | seq_010 |  | A_in_out | 0.81 | 9.4 | 6.1 | 1 | 0 | 2026-12-02 08:18 |  |
 | seq_011 | x | B_out_in | 0.84 | 5.5 | 3.3 | 1 | 1 | 2026-12-15 03:30 |  |
 | seq_012 | x | B_out_in | 1.04 | 9.0 | 6.8 | 1 | 0 | 2026-12-02 09:42 |  |
@@ -46,9 +46,9 @@ Total: 100 sequences, 752 min (12.5 h) of simulated driving. Pilot (20 sequences
 | seq_026 |  | C_in_out_in | 0.61 | 9.9 | 0.6 | 2 | 1 | 2026-12-08 18:16 |  |
 | seq_027 |  | C_in_out_in | 1.08 | 10.2 | 6.5 | 2 | 0 | 2026-11-13 10:14 |  |
 | seq_028 |  | C_in_out_in | 0.86 | 5.4 | 2.5 | 2 | 1 | 2026-12-15 18:50 |  |
-| seq_029 |  | C_in_out_in | 1.01 | 5.2 | 0.8 | 2 | 0 | 2026-12-02 22:50 |  |
+| seq_029 |  | C_in_out_in | 0.59 | 8.5 | 3.9 | 2 | 1 | 2026-11-20 13:26 |  |
 | seq_030 |  | C_in_out_in | 1.03 | 9.5 | 4.3 | 2 | 0 | 2026-12-10 11:56 |  |
-| seq_031 |  | C_in_out_in | 0.77 | 10.0 | 4.7 | 2 | 2 | 2026-12-10 18:40 |  |
+| seq_031 |  | C_in_out_in | 0.90 | 5.8 | 2.5 | 2 | 1 | 2026-12-10 22:16 |  |
 | seq_032 |  | C_in_out_in | 0.78 | 7.0 | 0.6 | 2 | 2 | 2026-12-02 12:42 |  |
 | seq_033 | x | D_out_in_out | 0.67 | 9.1 | 4.8 | 2 | 3 | 2026-12-14 04:09 |  |
 | seq_034 | x | D_out_in_out | 0.69 | 9.0 | 2.6 | 2 | 4 | 2026-11-13 08:13 |  |
@@ -72,31 +72,31 @@ Total: 100 sequences, 752 min (12.5 h) of simulated driving. Pilot (20 sequences
 | seq_052 |  | E_out_quick_in | 0.96 | 4.2 | 0.1 | 2 | 0 | 2026-12-05 19:24 | in and straight out by DE |
 | seq_053 |  | E_out_quick_in | 0.75 | 6.9 | 0.2 | 2 | 0 | 2026-12-05 01:54 | in and straight out by DE |
 | seq_054 |  | E_out_quick_in | 0.53 | 5.5 | 0.3 | 4 | 0 | 2026-12-14 15:56 | hall crossing DE->DW |
-| seq_055 | x | F_in_quick_out | 0.84 | 6.1 | 5.7 | 2 | 0 | 2026-12-05 20:44 |  |
-| seq_056 | x | F_in_quick_out | 0.68 | 4.4 | 3.4 | 6 | 0 | 2026-11-27 02:21 |  |
-| seq_057 |  | F_in_quick_out | 0.78 | 3.4 | 3.0 | 2 | 0 | 2026-12-08 21:44 |  |
-| seq_058 |  | F_in_quick_out | 0.85 | 5.5 | 5.1 | 2 | 0 | 2026-11-20 10:21 |  |
+| seq_055 | x | F_in_quick_out | 0.75 | 4.1 | 3.2 | 6 | 0 | 2026-12-05 19:00 |  |
+| seq_056 | x | F_in_quick_out | 0.75 | 6.8 | 5.9 | 6 | 0 | 2026-12-10 02:00 |  |
+| seq_057 |  | F_in_quick_out | 0.99 | 3.9 | 3.6 | 2 | 1 | 2026-12-10 00:56 |  |
+| seq_058 |  | F_in_quick_out | 1.08 | 4.2 | 3.9 | 2 | 0 | 2026-12-10 09:31 |  |
 | seq_059 |  | F_in_quick_out | 0.67 | 3.5 | 3.1 | 2 | 1 | 2026-12-08 13:03 |  |
-| seq_060 |  | F_in_quick_out | 0.73 | 3.6 | 3.1 | 2 | 0 | 2026-12-02 10:24 |  |
-| seq_061 |  | F_in_quick_out | 1.08 | 3.5 | 3.2 | 2 | 0 | 2026-12-10 11:28 |  |
+| seq_060 |  | F_in_quick_out | 0.57 | 6.9 | 6.4 | 2 | 1 | 2026-12-05 12:03 |  |
+| seq_061 |  | F_in_quick_out | 0.55 | 5.4 | 4.2 | 6 | 0 | 2026-12-05 01:32 |  |
 | seq_062 |  | F_in_quick_out | 0.98 | 4.9 | 4.7 | 2 | 1 | 2026-12-15 23:05 |  |
-| seq_063 |  | F_in_quick_out | 0.73 | 6.4 | 5.8 | 2 | 0 | 2026-12-12 16:55 |  |
+| seq_063 |  | F_in_quick_out | 1.06 | 5.0 | 4.7 | 2 | 1 | 2026-12-10 10:39 |  |
 | seq_064 |  | F_in_quick_out | 0.93 | 4.3 | 4.0 | 2 | 1 | 2026-12-15 02:22 |  |
 | seq_065 | x | G_long_multi | 0.97 | 16.1 | 5.0 | 6 | 0 | 2026-11-13 04:28 |  |
 | seq_066 | x | G_long_multi | 0.91 | 19.8 | 10.8 | 4 | 1 | 2026-12-10 05:26 |  |
 | seq_067 |  | G_long_multi | 0.94 | 18.4 | 11.9 | 4 | 1 | 2026-12-10 10:22 |  |
 | seq_068 |  | G_long_multi | 0.94 | 17.9 | 11.1 | 4 | 0 | 2026-11-13 13:39 |  |
 | seq_069 |  | G_long_multi | 1.06 | 17.3 | 8.5 | 6 | 1 | 2026-12-12 10:08 |  |
-| seq_070 |  | G_long_multi | 0.79 | 17.5 | 8.2 | 4 | 1 | 2026-11-20 15:14 |  |
-| seq_071 |  | G_long_multi | 0.98 | 18.8 | 7.9 | 6 | 3 | 2026-11-27 13:21 |  |
+| seq_070 |  | G_long_multi | 1.08 | 19.8 | 10.7 | 6 | 0 | 2026-11-13 17:50 |  |
+| seq_071 |  | G_long_multi | 0.98 | 18.9 | 7.9 | 6 | 3 | 2026-11-27 13:21 |  |
 | seq_072 |  | G_long_multi | 0.91 | 13.8 | 8.1 | 4 | 1 | 2026-11-27 19:07 |  |
-| seq_073 | x | H_facade_canyon | 0.86 | 6.9 | 0.0 | 0 | 0 | 2026-12-15 15:21 |  |
-| seq_074 | x | H_facade_canyon | 0.70 | 5.8 | 0.0 | 0 | 0 | 2026-11-13 03:36 |  |
+| seq_073 | x | H_facade_canyon | 0.98 | 8.2 | 0.0 | 0 | 0 | 2026-12-15 22:40 |  |
+| seq_074 | x | H_facade_canyon | 1.04 | 8.0 | 0.0 | 0 | 0 | 2026-11-27 11:28 |  |
 | seq_075 |  | H_facade_canyon | 0.54 | 4.4 | 0.0 | 0 | 6 | 2026-12-02 16:30 |  |
 | seq_076 |  | H_facade_canyon | 0.93 | 6.1 | 0.0 | 0 | 0 | 2026-12-15 05:39 |  |
 | seq_077 |  | H_facade_canyon | 0.83 | 6.9 | 0.0 | 0 | 0 | 2026-12-05 19:38 | passes in front of the hall doors (outside) |
-| seq_078 |  | H_facade_canyon | 0.51 | 7.7 | 0.0 | 0 | 0 | 2026-12-15 15:14 |  |
-| seq_079 |  | H_facade_canyon | 0.98 | 6.3 | 0.0 | 0 | 0 | 2026-12-12 20:01 |  |
+| seq_078 |  | H_facade_canyon | 0.78 | 7.7 | 0.0 | 0 | 0 | 2026-11-13 15:50 |  |
+| seq_079 |  | H_facade_canyon | 1.06 | 5.9 | 0.0 | 0 | 0 | 2026-12-08 15:41 |  |
 | seq_080 |  | H_facade_canyon | 0.60 | 4.0 | 0.0 | 0 | 6 | 2026-12-08 22:37 |  |
 | seq_081 |  | H_facade_canyon | 0.66 | 8.6 | 0.0 | 0 | 2 | 2026-12-05 19:24 |  |
 | seq_082 |  | H_facade_canyon | 1.04 | 4.1 | 0.0 | 0 | 0 | 2026-12-02 13:31 | passes in front of the hall doors (outside) |
@@ -110,11 +110,11 @@ Total: 100 sequences, 752 min (12.5 h) of simulated driving. Pilot (20 sequences
 | seq_090 |  | J_open_sky | 0.81 | 7.3 | 0.0 | 0 | 0 | 2026-12-08 08:25 |  |
 | seq_091 |  | J_open_sky | 0.82 | 5.3 | 0.0 | 0 | 0 | 2026-12-08 04:02 |  |
 | seq_092 |  | J_open_sky | 1.09 | 6.1 | 0.0 | 0 | 0 | 2026-12-10 08:26 |  |
-| seq_093 | x | K_edge | 0.72 | 6.8 | 0.1 | 1 | 1 | 2026-12-05 18:42 | long stop on the DS threshold |
+| seq_093 | x | K_edge | 0.88 | 3.8 | 0.1 | 1 | 0 | 2026-12-10 14:45 | long stop on the DE threshold |
 | seq_094 | x | K_edge | 0.51 | 5.8 | 0.0 | 0 | 1 | 2026-12-15 16:18 | door approach and turn, not entering (DS) |
 | seq_095 |  | K_edge | 0.77 | 7.5 | 2.7 | 1 | 1 | 2026-11-27 20:59 | static start in the corridor (cold start) |
 | seq_096 |  | K_edge | 0.30 | 9.7 | 0.5 | 4 | 0 | 2026-11-20 19:09 | speed 0.3 m/s |
-| seq_097 |  | K_edge | 0.62 | 7.1 | 0.1 | 1 | 1 | 2026-11-27 02:20 | long stop on the DS threshold |
+| seq_097 |  | K_edge | 0.60 | 4.9 | 0.2 | 3 | 0 | 2026-12-08 17:42 | long stop on the DW threshold |
 | seq_098 |  | K_edge | 0.68 | 4.4 | 0.0 | 0 | 1 | 2026-11-13 18:07 | door approach and turn, not entering (DS) |
 | seq_099 |  | K_edge | 0.80 | 8.9 | 4.7 | 1 | 1 | 2026-12-15 19:25 | static start in the corridor (cold start) |
 | seq_100 |  | K_edge | 1.50 | 3.4 | 0.0 | 1 | 0 | 2026-12-10 02:16 | speed 1.5 m/s |
