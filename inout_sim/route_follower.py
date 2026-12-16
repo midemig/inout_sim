@@ -59,7 +59,7 @@ class RouteFollower(Node):
         d2 = lx * lx + ly * ly
         curv = 2 * ly / max(d2, 1e-6)
         cmd = Twist()
-        if lx < 0.2 and abs(ly) > 0.3:               # behind: turn in place
+        if lx < 0.2 and (abs(ly) > 0.3 or lx < 0):   # beside or behind (a U-turn): turn in place
             cmd.angular.z = 0.8 * math.copysign(1, ly)
         else:
             v = self.v / (1 + 2.0 * abs(curv))

@@ -1,0 +1,9 @@
+# urjc_campus_scan.world (urjc_campus_world, building 3 from the lidar scans): no hand-drawn regions; the
+# GNSS profile urjc_data reads the environment grid (urjc_campus_world tools/building_3_scan/env_grid.py,
+# 25 m around the twins of gi1, gi2 and gb1; elsewhere open sky). Origin: the world's spherical_coordinates
+# (the world frame is ENU, the emulator's UTM-aligned: 0.53 deg apart, 1 cm per metre from the origin).
+buildings: []
+covered: []
+env_grid: urjc_campus_scan_gnss_env.npz
+origin: {altitude: 679.31, latitude: 40.283644, longitude: -3.821479}
+trees: []
